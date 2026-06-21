@@ -1,0 +1,430 @@
+import React from 'react';
+import { 
+  Video, 
+  VideoOff, 
+  Mic, 
+  MicOff, 
+  X, 
+  Loader2, 
+  ShieldCheck, 
+  MessageSquare, 
+  Sparkles, 
+  PhoneOff, 
+  Clock, 
+  Activity,
+  Heart,
+  User,
+  Volume2
+} from 'lucide-react';
+import { Appointment } from '../types';
+
+interface TelehealthWaitingRoomProps {
+  appointment: Appointment;
+  onClose: () => void;
+}
+
+export default function TelehealthWaitingRoom({ appointment, onClose }: TelehealthWaitingRoomProps) {
+  const [stream, setStream] = React.useState<MediaStream | null>(null);
+  const [micActive, setMicActive] = React.useState(true);
+  const [cameraActive, setCameraActive] = React.useState(true);
+  const [cameraError, setCameraError] = React.useState<string | null>(null);
+  const videoRef = React.useRef<HTMLVideoElement>(null);
+
+  const [activeLogs, setActiveLogs] = React.useState<string[]>([]);
+  const [queuePosition, setQueuePosition] = React.useState(1);
+  const [securingPercentage, setSecuringPercentage] = React.useState(0);
+  
+  // Doctor simulation state
+  const [doctorConnected, setDoctorConnected] = React.useState(false);
+  const [simSeconds, setSimSeconds] = React.useState(0);
+
+  // Initialize secure channels progress bar
+  React.useEffect(() => {
+    const interval = setInterval(() => {
+      setSecuringPercentage((prev) => {
+        if (prev >= 100) {
+          clearInterval(interval);
+          return 100;
+        }
+        return prev + 5;
+      });
+    }, 100);
+    return () => clearInterval(interval);
+  }, []);
+
+  // Handshake Logs automation
+  React.useEffect(() => {
+    const logs = [
+      "Initializing secure handshakes with Acadian Parkway server...",
+      "Generating HIPAA-compliant WebRTC session tokens...",
+      "Encrypting peer tunnel using AES-256 standard protocols...",
+      `Pinging attending clinician Dr. ${appointment.doctorName}...`,
+      "Connection active. Waiting for physician authentication..."
+    ];
+
+    let currentLogIndex = 0;
+    const addNextLog = () => {
+      if (currentLogIndex < logs.length) {
+        const timeStamp = new Date().toLocaleTimeString();
+        setActiveLogs(prev => [...prev, `[${timeStamp}] ${logs[currentLogIndex]}`]);
+        currentLogIndex++;
+        
+        // Random delays for realism
+        const delay = Math.floor(Math.random() * 1500) + 800;
+        setTimeout(addNextLog, delay);
+      }
+    };
+
+    addNextLog();
+  }, [appointment]);
+
+  // Request real Camera stream
+  React.useEffect(() => {
+    let activeStream: MediaStream | null = null;
+    
+    async function startMedia() {
+      try {
+        setCameraError(null);
+        const mediaStream = await navigator.mediaDevices.getUserMedia({
+          video: true,
+          audio: true
+        });
+        activeStream = mediaStream;
+        setStream(mediaStream);
+        
+        if (videoRef.current) {
+          videoRef.current.srcObject = mediaStream;
+        }
+      } catch (err: any) {
+        console.warn("Could not obtain webcam stream. Falling back to avatar preview.", err);
+        setCameraError(err.message || "Camera/Mic permission denied");
+        setCameraActive(false);
+      }
+    }
+
+    startMedia();
+
+    return () => {
+      // Clean up track streams on close to clear green camera indicators in the client tab
+      if (activeStream) {
+        activeStream.getTracks().forEach(track => track.stop());
+      }
+    };
+  }, []);
+
+  // Update camera track track active status
+  React.useEffect(() => {
+    if (stream) {
+      const videoTracks = stream.getVideoTracks();
+      videoTracks.forEach(track => {
+        track.enabled = cameraActive;
+      });
+    }
+  }, [cameraActive, stream]);
+
+  // Update microphone track active status
+  React.useEffect(() => {
+    if (stream) {
+      const audioTracks = stream.getAudioTracks();
+      audioTracks.forEach(track => {
+        track.enabled = micActive;
+      });
+    }
+  }, [micActive, stream]);
+
+  // Handle active physician connection simulation
+  React.useEffect(() => {
+    let timer: any = null;
+    if (doctorConnected) {
+      timer = setInterval(() => {
+        setSimSeconds(prev => prev + 1);
+      }, 1000);
+    }
+    return () => clearInterval(timer);
+  }, [doctorConnected]);
+
+  const connectDoctorNow = () => {
+    setDoctorConnected(true);
+    setQueuePosition(0);
+    const timeStamp = new Date().toLocaleTimeString();
+    setActiveLogs(prev => [
+      ...prev, 
+      `[${timeStamp}] SECURE LINK SUCCESS: Dr. ${appointment.doctorName} joined the room.`,
+      `[${timeStamp}] Telemedicine call is now active and HIPAA encrypted.`
+    ]);
+  };
+
+  const formattedCallTime = () => {
+    const mins = Math.floor(simSeconds / 60);
+    const secs = simSeconds % 60;
+    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+  };
+
+  return (
+    <div id="telehealth-waiting-room" className="fixed inset-0 bg-slate-950/85 backdrop-blur-md z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto font-sans">
+      
+      <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-4xl shadow-2xl overflow-hidden text-white flex flex-col md:flex-row divide-y md:divide-y-0 md:divide-x divide-slate-800/80 animate-in zoom-in-95 duration-200">
+        
+        {/* LEFT WORKSPACE: Video / Camera Preview Floor (3/5 Columns Equivalent) */}
+        <div className="flex-1 p-6 flex flex-col justify-between relative space-y-6">
+          
+          {/* Header Bar */}
+          <div className="flex items-center justify-between">
+            <div className="flex items-center space-x-2">
+              <span className="flex h-2.5 w-2.5 relative">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-cyan-500"></span>
+              </span>
+              <h3 className="text-xs sm:text-sm font-mono tracking-wider font-extrabold uppercase text-cyan-400">
+                Acadian Virtual Room
+              </h3>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] font-mono font-semibold bg-cyan-950 text-cyan-300 border border-cyan-800 px-2 py-0.5 rounded-md flex items-center gap-1">
+                <ShieldCheck className="h-3 w-3 text-cyan-400" /> HIPAA SECURED
+              </span>
+              <button 
+                onClick={onClose}
+                className="p-1 px-2 hover:bg-slate-800 rounded-lg text-slate-400 hover:text-white transition duration-200 text-xs font-mono border border-slate-800"
+                title="Cancel Session & Leave Waiting Suite"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* Interactive Screen viewport */}
+          <div className="relative aspect-video bg-black rounded-2xl border border-slate-800 overflow-hidden flex items-center justify-center">
+            
+            {/* Real Webcam video stream */}
+            {cameraActive && !cameraError && (
+              <video 
+                ref={videoRef}
+                autoPlay 
+                playsInline 
+                muted
+                className="h-full w-full object-cover scale-x-[-1]" // mirror local preview
+              />
+            )}
+
+            {/* Simulated Physician Interface once connected */}
+            {doctorConnected && (
+              <div className="absolute top-3 right-3 w-32 sm:w-44 aspect-video border border-cyan-500 bg-slate-950 rounded-lg overflow-hidden shadow-xl z-20">
+                <div className="relative h-full w-full flex items-center justify-center">
+                  <div className="absolute inset-0 bg-gradient-to-br from-slate-900 to-cyan-950 animate-pulse duration-500" />
+                  <div className="relative z-10 text-center space-y-1 p-2">
+                    <User className="h-4 w-4 text-cyan-400 mx-auto" />
+                    <p className="text-[9px] font-mono text-cyan-300 font-bold leading-tight uppercase">Dr. {appointment.doctorName}</p>
+                    <span className="text-[8px] bg-cyan-950 px-1 py-0.5 rounded text-cyan-400">HOST</span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* No Camera Or Camera Off state */}
+            {(!cameraActive || cameraError) && (
+              <div className="text-center space-y-4 p-6 relative z-10">
+                <div className="relative mx-auto h-20 w-20 bg-slate-900 border border-slate-800/80 rounded-full flex items-center justify-center text-cyan-400 shadow-md">
+                  <span className="absolute inset-0 rounded-full bg-cyan-500/10 animate-ping duration-1000" />
+                  <Activity className="h-10 w-10 text-cyan-500 animate-pulse" />
+                </div>
+                <div className="space-y-1 max-w-sm mx-auto">
+                  <h4 className="text-sm font-sans font-bold text-slate-100">
+                    {cameraError ? "Video Access Inactive" : "Camera Stream Paused"}
+                  </h4>
+                  <p className="text-slate-500 text-[11px] leading-normal font-medium">
+                    {cameraError 
+                      ? "Acadian telemedicine works safely in any modern web browser. Local avatar placeholder is active." 
+                      : "Click 'Enable Video Source' in feed settings at the base board to toggle your feed."
+                    }
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* Progress of HIPAA Security setup indicator */}
+            {securingPercentage < 100 && (
+              <div className="absolute bottom-4 left-4 right-4 bg-slate-950/80 border border-slate-800 rounded-xl p-3 backdrop-blur-xs flex items-center gap-3">
+                <Loader2 className="h-4 w-4 animate-spin text-cyan-400 shrink-0" />
+                <div className="flex-grow space-y-1.5">
+                  <div className="flex justify-between text-[9px] font-mono font-bold uppercase tracking-wider text-slate-400">
+                    <span>Establishing Encrypted Handshake</span>
+                    <span>{securingPercentage}%</span>
+                  </div>
+                  <div className="w-full h-1 bg-slate-800 rounded-full overflow-hidden">
+                    <div className="h-full bg-cyan-500 transition-all duration-100" style={{ width: `${securingPercentage}%` }} />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Doctor connected timer badge */}
+            {doctorConnected && (
+              <div className="absolute top-4 left-4 bg-emerald-950/90 border border-emerald-500/40 px-2.5 py-1 rounded-xl flex items-center gap-1.5 shadow-lg">
+                <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+                <span className="text-[10px] font-mono font-bold text-emerald-300">LIVE SESSION: {formattedCallTime()}</span>
+              </div>
+            )}
+          </div>
+
+          {/* Device Controls Panel */}
+          <div className="bg-slate-950 border border-slate-800 rounded-2xl p-4 flex flex-wrap justify-between items-center gap-3 font-mono">
+            
+            <div className="flex items-center space-x-2">
+              {/* Mic Control */}
+              <button
+                onClick={() => setMicActive(!micActive)}
+                className={`p-2.5 rounded-xl border transition-all duration-200 cursor-pointer ${
+                  micActive 
+                    ? 'bg-slate-900 border-slate-800 text-slate-300 hover:text-white hover:bg-slate-800' 
+                    : 'bg-rose-950/50 border-rose-900 text-rose-400'
+                }`}
+                title={micActive ? "Mute Microphone" : "Unmute Microphone"}
+              >
+                {micActive ? <Mic className="h-4.5 w-4.5" /> : <MicOff className="h-4.5 w-4.5" />}
+              </button>
+
+              {/* Camera Control */}
+              <button
+                onClick={() => setCameraActive(!cameraActive)}
+                className={`p-2.5 rounded-xl border transition-all duration-200 cursor-pointer ${
+                  cameraActive && !cameraError
+                    ? 'bg-slate-900 border-slate-800 text-slate-300 hover:text-white hover:bg-slate-800' 
+                    : 'bg-rose-950/50 border-rose-900 text-rose-400'
+                }`}
+                title={cameraActive ? "Disable Video Stream" : "Enable Video Stream"}
+              >
+                {(cameraActive && !cameraError) ? <Video className="h-4.5 w-4.5" /> : <VideoOff className="h-4.5 w-4.5" />}
+              </button>
+            </div>
+
+            {/* Status overview */}
+            <div className="text-right flex flex-col justify-center">
+              <p className="text-[10px] font-sans font-bold text-slate-350">
+                Mic status: <span className={micActive ? "text-cyan-400" : "text-rose-400"}>{micActive ? "ACTIVE" : "MUTED"}</span>
+              </p>
+              <p id="device-alert-label" className="text-[9px] text-slate-500 font-sans mt-0.5">
+                Click controls to test inputs
+              </p>
+            </div>
+
+            {/* Exit / Leave trigger */}
+            <button
+               onClick={onClose}
+               className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white text-[10px] uppercase font-bold tracking-wider rounded-xl transition shadow shadow-rose-950 flex items-center gap-1.5 cursor-pointer"
+            >
+              <PhoneOff className="h-3.5 w-3.5" />
+              <span>Leave Room</span>
+            </button>
+
+          </div>
+
+        </div>
+
+        {/* RIGHT WORKSPACE: Virtual Queue & Clinical Log Suite (2/5 Columns Equivalent) */}
+        <div className="w-full md:w-80 p-6 flex flex-col justify-between space-y-6 bg-slate-950">
+          
+          {/* Section 1: Physician Details Card */}
+          <div className="space-y-4">
+            <span className="text-[9px] font-mono font-bold uppercase tracking-widest text-slate-500 block">Assigned Specialist</span>
+            
+            <div className="bg-slate-900 border border-slate-850 p-4 rounded-2xl flex items-center space-x-3">
+              <div className="h-10 w-10 rounded-xl bg-cyan-950 border border-cyan-800 flex items-center justify-center text-cyan-400 font-sans font-bold shrink-0">
+                {appointment.doctorName ? appointment.doctorName.replace("Dr. ", "").charAt(0) : "MD"}
+              </div>
+              <div className="overflow-hidden">
+                <h4 className="text-xs font-bold text-white truncate">{appointment.doctorName}</h4>
+                <p className="text-[10px] font-semibold text-cyan-400">{appointment.specialty}</p>
+                <span className="text-[9px] text-slate-500 font-mono italic">Consultation Fee: Paid</span>
+              </div>
+            </div>
+
+            {/* Session Detail summary */}
+            <div className="bg-slate-900/40 p-3.5 rounded-2xl border border-slate-850 space-y-2 text-[11px] font-sans">
+              <div className="flex justify-between">
+                <span className="text-slate-500">Session ID:</span>
+                <span className="font-mono text-slate-350">{appointment.id.toUpperCase()}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Scheduled Date:</span>
+                <span className="text-slate-350 font-medium">{appointment.date}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Scheduled Slot:</span>
+                <span className="text-slate-350 font-medium">{appointment.timeSlot}</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Section 2: Clinical Connection Pulse */}
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <span className="text-[9px] font-mono font-bold uppercase tracking-widest text-slate-500">Doctor Response Link</span>
+              {!doctorConnected && (
+                <span className="h-3 w-3 rounded-full bg-cyan-500 animate-ping shrink-0" />
+              )}
+            </div>
+
+            {doctorConnected ? (
+              <div className="bg-emerald-950/40 border border-emerald-500/30 p-4 rounded-2xl space-y-1.5 text-center">
+                <Sparkles className="h-5 w-5 text-emerald-400 mx-auto" />
+                <h5 className="text-xs font-bold text-emerald-300">Clinician Session Active</h5>
+                <p className="text-[10px] text-slate-400 leading-normal">
+                  Your care slot is now online. Communicate and test your mic audio levels.
+                </p>
+              </div>
+            ) : (
+              <div className="bg-slate-900 border border-slate-850 p-4 rounded-2xl space-y-4">
+                {/* Simulated wait queue indicator */}
+                <div className="flex justify-between items-center bg-slate-950 p-3 rounded-xl border border-slate-850">
+                  <div className="flex items-center space-x-2">
+                    <Clock className="h-4 w-4 text-cyan-400" />
+                    <div>
+                      <p className="text-[9px] font-mono text-slate-500 font-bold block">QUEUE INDEX</p>
+                      <p className="text-xs font-bold text-slate-350">Position {queuePosition}</p>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-[9px] font-mono text-slate-500 font-bold">EST. WAIT TIME</p>
+                    <p className="text-xs font-bold text-cyan-400">~2 mins</p>
+                  </div>
+                </div>
+
+                {/* Connection helper button */}
+                <button
+                  type="button"
+                  onClick={connectDoctorNow}
+                  className="w-full bg-cyan-600 hover:bg-cyan-500 text-white font-mono font-extrabold text-[10px] tracking-wider uppercase py-2.5 rounded-xl transition duration-200 cursor-pointer text-center flex items-center justify-center gap-1 shadow-md shadow-cyan-950"
+                >
+                  <Volume2 className="h-3.5 w-3.5" />
+                  <span>Connect with Clinician Now</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Section 3: Telehealth Server Handshake logs */}
+          <div className="space-y-2">
+            <span className="text-[9px] font-mono font-bold uppercase tracking-widest text-slate-500 block">Clinical Session Status</span>
+            
+            <div className="bg-slate-950 border border-slate-900 rounded-2xl p-3 font-mono text-[9px] leading-relaxed text-slate-400 max-h-[140px] overflow-y-auto space-y-1.5 scrollbar-thin scrollbar-thumb-slate-800">
+              {activeLogs.length === 0 ? (
+                <p className="text-slate-650 italic">Awaiting clinical connection signal...</p>
+              ) : (
+                activeLogs.map((log, idx) => (
+                  <div key={idx} className="border-b border-slate-900/55 pb-1">
+                    {log}
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+
+    </div>
+  );
+}

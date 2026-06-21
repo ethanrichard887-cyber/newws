@@ -1,0 +1,97 @@
+import { Doctor } from './types';
+
+export const MEDICAL_SPECIALTIES = [
+  {
+    id: 'cardiology',
+    name: 'Cardiology',
+    description: 'Expert diagnostics for cardiovascular health and therapy.',
+    iconName: 'Heart'
+  },
+  {
+    id: 'pediatrics',
+    name: 'Pediatrics',
+    description: 'Nurturing comprehensive healthcare for children and adolescents.',
+    iconName: 'Baby'
+  },
+  {
+    id: 'neurology',
+    name: 'Neurology',
+    description: 'Advanced brain, nerve, and spinal system healing protocols.',
+    iconName: 'Activity'
+  },
+  {
+    id: 'orthopedics',
+    name: 'Orthopedics',
+    description: 'Surgical and physical rehabilitation for bones, joints, and ligaments.',
+    iconName: 'Shield'
+  },
+  {
+    id: 'dermatology',
+    name: 'Dermatology',
+    description: 'Premium skin treatments, clinical diagnosis, and healing therapy.',
+    iconName: 'Sparkles'
+  }
+];
+
+export const SPECIALISTS: Doctor[] = [
+  {
+    id: 'doc_1',
+    name: 'Dr. Sarah Alcenat, MD',
+    specialty: 'Cardiology',
+    rating: 4.9,
+    avatar: 'https://cardiovascularbusiness.com/sites/default/files/styles/top_stories/public/2024-08/istock-2155050554.jpg.webp?h=f07aeab8&itok=EDFryZaI',
+    availableDays: ['Monday', 'Tuesday', 'Wednesday'],
+    timeSlots: ['09:00 AM', '10:30 AM', '01:00 PM', '03:30 PM'],
+    consultationFee: 250
+  },
+  {
+    id: 'doc_2',
+    name: 'Dr. Marcus Vance, DO',
+    specialty: 'Cardiology',
+    rating: 4.8,
+    avatar: 'https://cardioclinic.us/wp-content/uploads/2026/05/Dr-Abdullah-khan-cardiologist.png',
+    availableDays: ['Wednesday', 'Thursday', 'Friday'],
+    timeSlots: ['09:30 AM', '11:00 AM', '02:00 PM', '04:00 PM'],
+    consultationFee: 200
+  },
+  {
+    id: 'doc_3',
+    name: 'Dr. Evelyn Rousseau, MD',
+    specialty: 'Pediatrics',
+    rating: 5.0,
+    avatar: 'https://rhpaschalmd.com/wp-content/uploads/2023/08/new-image-Dr.-Rozalyn-H.-Paschal-Thomas.jpg',
+    availableDays: ['Monday', 'Tuesday', 'Thursday'],
+    timeSlots: ['08:30 AM', '10:00 AM', '11:30 AM', '03:00 PM'],
+    consultationFee: 200
+  },
+  {
+    id: 'doc_4',
+    name: 'Dr. Julian Pierce, MD',
+    specialty: 'Neurology',
+    rating: 4.9,
+    avatar: 'https://images.squarespace-cdn.com/content/v1/523b3e23e4b04b3f3bd282e6/dc118b94-867d-444d-b651-a919db5fe786/Me2.png',
+    availableDays: ['Tuesday', 'Thursday', 'Friday'],
+    timeSlots: ['09:00 AM', '11:15 AM', '01:30 PM', '04:30 PM'],
+    consultationFee: 200
+  },
+  {
+    id: 'doc_5',
+    name: 'Dr. Clara Sterling, MD',
+    specialty: 'Orthopedics',
+    rating: 4.7,
+    avatar: 'https://npr.brightspotcdn.com/dims3/default/strip/false/crop/1350x900+0+0/resize/1100/quality/50/format/jpeg/?url=http%3A%2F%2Fnpr-brightspot.s3.amazonaws.com%2Fb5%2F34%2F74b2183042d2b459ddc7661d22ee%2Fafzali.jpg',
+    availableDays: ['Monday', 'Wednesday', 'Friday'],
+    timeSlots: ['09:00 AM', '10:30 AM', '02:30 PM', '04:00 PM'],
+    consultationFee: 250
+  },
+  {
+    id: 'doc_6',
+    name: 'Dr. Ryan Fletcher, MD',
+    specialty: 'Dermatology',
+    rating: 4.8,
+    avatar: 'https://franklinderm.net/wp-content/uploads/2022/10/010FDG26_ajm_0010-2.jpg',
+    availableDays: ['Tuesday', 'Wednesday', 'Thursday'],
+    timeSlots: ['10:00 AM', '11:30 AM', '01:00 PM', '03:00 PM'],
+    consultationFee: 200
+  }
+];

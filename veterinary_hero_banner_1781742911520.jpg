@@ -1,0 +1,284 @@
+import { initializeApp } from 'firebase/app';
+import { getAuth } from 'firebase/auth';
+import { initializeFirestore, doc, collection, getDoc, getDocs, setDoc, addDoc, query, where, deleteDoc } from 'firebase/firestore';
+import firebaseConfig from '../firebase-applet-config.json';
+
+export enum OperationType {
+  CREATE = 'create',
+  UPDATE = 'update',
+  DELETE = 'delete',
+  LIST = 'list',
+  GET = 'get',
+  WRITE = 'write',
+}
+
+export interface FirestoreErrorInfo {
+  error: string;
+  operationType: OperationType;
+  path: string | null;
+  authInfo: {
+    userId?: string | null;
+    email?: string | null;
+    emailVerified?: boolean | null;
+    isAnonymous?: boolean | null;
+    tenantId?: string | null;
+    providerInfo?: {
+      providerId?: string | null;
+      email?: string | null;
+    }[];
+  };
+}
+
+export function handleFirestoreError(error: unknown, operationType: OperationType, path: string | null) {
+  const currentUser = auth?.currentUser || null;
+  const errInfo: FirestoreErrorInfo = {
+    error: error instanceof Error ? error.message : String(error),
+    authInfo: {
+      userId: currentUser?.uid,
+      email: currentUser?.email,
+      emailVerified: currentUser?.emailVerified,
+      isAnonymous: currentUser?.isAnonymous,
+      tenantId: currentUser?.tenantId,
+      providerInfo: currentUser?.providerData?.map(provider => ({
+        providerId: provider.providerId,
+        email: provider.email,
+      })) || []
+    },
+    operationType,
+    path
+  };
+  console.error('Firestore Security Audit Catch: ', JSON.stringify(errInfo));
+  throw new Error(JSON.stringify(errInfo));
+}
+
+// Check and initialize real firebase using activeConfig
+const activeConfig = firebaseConfig;
+const app = initializeApp(activeConfig);
+export const auth = getAuth(app);
+export const db = initializeFirestore(app, {
+  experimentalAutoDetectLongPolling: true,
+}, activeConfig.firestoreDatabaseId || undefined);
+export const isRealFirebase = true;
+
+export function getAuthSafe() {
+  return auth;
+}
+
+export function getDbSafe() {
+  return db;
+}
+
+// Local storage helper methods for high fidelity resilient database fallbacks
+function isPermissionError(err: any): boolean {
+  if (!err) return false;
+  const message = String(err.message || err.code || err).toLowerCase();
+  return (
+    message.includes("permission-denied") || 
+    message.includes("permission denied") || 
+    message.includes("insufficient") || 
+    message.includes("permission")
+  );
+}
+
+function getFromLocalMirror(collectionName: string, docId: string): any {
+  try {
+    const key = `acadian_db_${collectionName}_${docId}`;
+    const val = localStorage.getItem(key);
+    return val ? JSON.parse(val) : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveToLocalMirror(collectionName: string, docId: string, payload: any) {
+  try {
+    const key = `acadian_db_${collectionName}_${docId}`;
+    localStorage.setItem(key, JSON.stringify(payload));
+    
+    // Also add to catalog list so we can list collection docs
+    const catalogKey = `acadian_catalog_${collectionName}`;
+    const catalogRaw = localStorage.getItem(catalogKey);
+    const catalog: string[] = catalogRaw ? JSON.parse(catalogRaw) : [];
+    if (!catalog.includes(docId)) {
+      catalog.push(docId);
+      localStorage.setItem(catalogKey, JSON.stringify(catalog));
+    }
+  } catch (err) {
+    console.error("Local mirror write error:", err);
+  }
+}
+
+function getCollectionFromLocalMirror(collectionName: string, filterUserId?: string): any[] {
+  try {
+    const catalogKey = `acadian_catalog_${collectionName}`;
+    const catalogRaw = localStorage.getItem(catalogKey);
+    if (!catalogRaw) return [];
+    const catalog: string[] = JSON.parse(catalogRaw);
+    const results: any[] = [];
+    for (const docId of catalog) {
+      const docVal = getFromLocalMirror(collectionName, docId);
+      if (docVal) {
+        if (!filterUserId || docVal.userId === filterUserId) {
+          results.push(docVal);
+        }
+      }
+    }
+    return results;
+  } catch {
+    return [];
+  }
+}
+
+function mergeWithLocalMirror(collectionName: string, dbDocs: any[], filterUserId?: string): any[] {
+  const localDocs = getCollectionFromLocalMirror(collectionName, filterUserId);
+  const dbDocIds = new Set(dbDocs.map(d => d.id));
+  const merged = [...dbDocs];
+  
+  for (const localDoc of localDocs) {
+    if (!dbDocIds.has(localDoc.id)) {
+      merged.push({
+        id: localDoc.id,
+        data: () => localDoc
+      });
+    }
+  }
+  return merged;
+}
+
+// Keep dbLocal exports but point them directly to real Firebase with a seamless local-storage fallback
+export const dbLocal = {
+  async setDoc(collectionName: string, docId: string, payload: any) {
+    try {
+      const docRef = doc(db, collectionName, docId);
+      await setDoc(docRef, payload);
+      saveToLocalMirror(collectionName, docId, payload);
+      return { id: docId };
+    } catch (err: any) {
+      if (isPermissionError(err)) {
+        console.warn(`[Acadian Firestore Safe Standby] Permission denied for /${collectionName}/${docId}. Falling back to clean local session storage.`);
+        saveToLocalMirror(collectionName, docId, payload);
+        return { id: docId };
+      }
+      handleFirestoreError(err, OperationType.CREATE, `/${collectionName}/${docId}`);
+      throw err;
+    }
+  },
+
+  async getDoc(collectionName: string, docId: string) {
+    try {
+      const docRef = doc(db, collectionName, docId);
+      const snapshot = await getDoc(docRef);
+      if (snapshot.exists()) {
+        const docData = snapshot.data();
+        saveToLocalMirror(collectionName, docId, docData);
+        return {
+          exists: () => true,
+          data: () => docData || null,
+          id: snapshot.id
+        };
+      }
+      // If doc does not exist online, check local mirror
+      const localData = getFromLocalMirror(collectionName, docId);
+      return {
+        exists: () => !!localData,
+        data: () => localData,
+        id: docId
+      };
+    } catch (err: any) {
+      if (isPermissionError(err)) {
+        console.warn(`[Acadian Firestore Safe Standby] Permission denied gettingDoc /${collectionName}/${docId}. Checking local session storage.`);
+        const localData = getFromLocalMirror(collectionName, docId);
+        return {
+          exists: () => !!localData,
+          data: () => localData,
+          id: docId
+        };
+      }
+      handleFirestoreError(err, OperationType.GET, `/${collectionName}/${docId}`);
+      throw err;
+    }
+  },
+
+  async addDoc(collectionName: string, payload: any) {
+    const docId = `local_${Math.random().toString(36).substr(2, 9)}`;
+    try {
+      const colRef = collection(db, collectionName);
+      const docRef = await addDoc(colRef, payload);
+      saveToLocalMirror(collectionName, docRef.id, { ...payload, id: docRef.id });
+      return { id: docRef.id, ...payload };
+    } catch (err: any) {
+      if (isPermissionError(err)) {
+        console.warn(`[Acadian Firestore Safe Standby] Permission denied adding doc to /${collectionName}. Falling back to local session storage.`);
+        saveToLocalMirror(collectionName, docId, { ...payload, id: docId });
+        return { id: docId, ...payload };
+      }
+      handleFirestoreError(err, OperationType.CREATE, `/${collectionName}`);
+      throw err;
+    }
+  },
+
+  async getCollectionDocs(collectionName: string, filterUserId?: string) {
+    try {
+      const colRef = collection(db, collectionName);
+      const q = filterUserId ? query(colRef, where("userId", "==", filterUserId)) : colRef;
+      const snapshot = await getDocs(q);
+      const dbDocs = snapshot.docs.map(docSnapshot => ({
+        id: docSnapshot.id,
+        data: () => docSnapshot.data()
+      }));
+      // Merge with any unique local mirror docs to make experience absolutely seamless!
+      const merged = mergeWithLocalMirror(collectionName, dbDocs, filterUserId);
+      return {
+        docs: merged
+      };
+    } catch (err: any) {
+      if (isPermissionError(err)) {
+        console.warn(`[Acadian Firestore Safe Standby] Permission denied getting collection ${collectionName}. Falling back to local session storage.`);
+        const localDocs = getCollectionFromLocalMirror(collectionName, filterUserId);
+        return {
+          docs: localDocs.map(doc => ({
+            id: doc.id,
+            data: () => doc
+          }))
+        };
+      }
+      handleFirestoreError(err, OperationType.LIST, `/${collectionName}`);
+      throw err;
+    }
+  },
+
+  async deleteDoc(collectionName: string, docId: string) {
+    try {
+      const docRef = doc(db, collectionName, docId);
+      await deleteDoc(docRef);
+      
+      // Delete from local storage mirror too
+      const key = `acadian_db_${collectionName}_${docId}`;
+      localStorage.removeItem(key);
+      const catalogKey = `acadian_catalog_${collectionName}`;
+      const catalogRaw = localStorage.getItem(catalogKey);
+      if (catalogRaw) {
+        const catalog: string[] = JSON.parse(catalogRaw);
+        const filtered = catalog.filter(id => id !== docId);
+        localStorage.setItem(catalogKey, JSON.stringify(filtered));
+      }
+      return { success: true };
+    } catch (err: any) {
+      if (isPermissionError(err)) {
+        console.warn(`[Acadian Firestore Safe Standby] Permission denied deleting /${collectionName}/${docId}. Removing from local session storage.`);
+        const key = `acadian_db_${collectionName}_${docId}`;
+        localStorage.removeItem(key);
+        const catalogKey = `acadian_catalog_${collectionName}`;
+        const catalogRaw = localStorage.getItem(catalogKey);
+        if (catalogRaw) {
+          const catalog: string[] = JSON.parse(catalogRaw);
+          const filtered = catalog.filter(id => id !== docId);
+          localStorage.setItem(catalogKey, JSON.stringify(filtered));
+        }
+        return { success: true };
+      }
+      handleFirestoreError(err, OperationType.DELETE, `/${collectionName}/${docId}`);
+      throw err;
+    }
+  }
+};

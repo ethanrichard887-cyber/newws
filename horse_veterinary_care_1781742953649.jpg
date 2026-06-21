@@ -1,0 +1,176 @@
+/**
+ * Acadian Medical Center - Shared TypeScript Data Models & Schemas
+ */
+
+export interface PatientUser {
+  uid: string;
+  email: string;
+  displayName: string;
+  phone?: string;
+  dateOfBirth?: string;
+  gender?: string;
+  insuranceProvider?: string;
+  onboardingCompleted?: boolean;
+  createdAt: any; // Timestamp or Number
+  updatedAt: any;
+  role?: 'admin' | 'owner' | 'patient';
+}
+
+export interface Doctor {
+  id: string;
+  name: string;
+  specialty: string;
+  rating: number;
+  avatar: string;
+  availableDays: string[]; // e.g. ["Monday", "Tuesday", "Wednesday"]
+  timeSlots: string[]; // e.g. ["09:00 AM", "10:30 AM", "01:00 PM", "03:30 PM"]
+  consultationFee: number;
+}
+
+export type AppointmentStatus = 'pending_approval' | 'scheduled' | 'completed' | 'cancelled';
+export type PaymentStatus = 'pending' | 'pending_whatsapp' | 'verified' | 'paid';
+
+export interface Appointment {
+  id: string;
+  userId: string;
+  patientName: string;
+  patientGender?: string;
+  patientPhone?: string;
+  patientDob?: string;
+  doctorName: string;
+  specialty: string;
+  date: string; // YYYY-MM-DD
+  timeSlot: string; // e.g., "09:00 AM"
+  status: AppointmentStatus;
+  paymentStatus: PaymentStatus;
+  paymentAmount: number;
+  paymentIntentId?: string;
+  symptoms: string;
+  createdAt: any;
+  updatedAt: any;
+  isVet?: boolean;
+  animalType?: string;
+  photoUrl?: string | null;
+}
+
+export interface PatientNotification {
+  id: string;
+  userId: string;
+  title: string;
+  message: string;
+  type: 'appointment' | 'billing' | 'security' | 'system';
+  read: boolean;
+  createdAt: any;
+}
+
+export interface StripePaymentIntent {
+  id: string;
+  appointmentId: string;
+  amount: number;
+  status: 'succeeded' | 'requires_payment_method' | 'processing' | 'failed';
+  currency: string;
+  created: number;
+}
+
+export interface PostedPatient {
+  id: string;
+  patientName: string;
+  age: number;
+  gender: string;
+  condition: string;
+  description: string;
+  status: 'open' | 'claimed' | 'completed';
+  claimedByUid?: string;
+  claimedByEmail?: string;
+  doctorName: string;
+  doctorEmail: string;
+  doctorWhatsapp?: string;
+  imageUrl?: string;
+  createdAt: number;
+}
+
+export interface PatientReview {
+  id: string;
+  userId: string;
+  patientName: string;
+  doctorId: string;
+  doctorName: string;
+  specialty: string;
+  rating: number;
+  comment: string;
+  createdAt: number;
+}
+
+export interface Invoice {
+  id: string;
+  userId: string;
+  invoiceNumber: string;
+  description: string;
+  amount: number;
+  dueDate: string;
+  issuedDate: string;
+  status: 'pending' | 'paid' | 'overdue';
+  paymentDate?: string;
+  doctorName?: string;
+}
+
+export interface HealthLog {
+  id: string;
+  userId: string;
+  date: string;
+  systolic: number;
+  diastolic: number;
+  weight: number;
+  pulse: number;
+  createdAt: number;
+}
+
+export interface AdvisoryGuide {
+  id: string;
+  userId: string;
+  patientName: string;
+  doctorName: string;
+  specialty: string;
+  price: number;
+  tierName: string;
+  sicknessConcern: string;
+  nutritionFocus: string;
+  lifestyleConcern: string;
+  hospitalConcern: string;
+  paymentStatus: 'pending_manual' | 'pending_whatsapp' | 'verified' | 'paid';
+  status?: 'pending_approval' | 'approved' | 'cancelled';
+  guidelineDocument?: {
+    clinicalBackground: string;
+    nutritionPlan: string;
+    lifestyleInterventions: string;
+    hospitalIntegration: string;
+    recommendedRemedies: string;
+    clinicianQuote: string;
+  };
+  createdAt: number;
+}
+
+export interface MedicationHistory {
+  date: string; // YYYY-MM-DD
+  taken: boolean;
+  takenAt?: string; // e.g. "08:15 AM"
+}
+
+export interface Medication {
+  id: string;
+  userId: string;
+  name: string;
+  dosage: string; // e.g., "500 mg"
+  frequency: string; // e.g., "Once daily", "Twice daily", "As needed"
+  timeOfDay: string; // "Morning", "Afternoon", "Evening", "Bedtime", etc.
+  instructions: string; // e.g., "Take with food"
+  reminderEnabled: boolean;
+  reminderTime: string; // "08:00 AM" e.g.
+  startDate: string; // YYYY-MM-DD
+  endDate?: string;
+  history: MedicationHistory[];
+  createdAt: number;
+}
+
+
+

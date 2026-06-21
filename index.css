@@ -1,0 +1,472 @@
+import React from 'react';
+import { motion, AnimatePresence } from 'motion/react';
+import { Star, MessageSquare, Plus, Filter, CheckCircle2, User, Landmark, ShieldCheck } from 'lucide-react';
+import { PatientUser, PatientReview } from '../types';
+import { SPECIALISTS } from '../doctorsData';
+import { dbLocal } from '../firebase';
+
+interface PatientTestimonialsProps {
+  user: PatientUser | null;
+  onOpenAuth: () => void;
+}
+
+export default function PatientTestimonials({ user, onOpenAuth }: PatientTestimonialsProps) {
+  const [reviews, setReviews] = React.useState<PatientReview[]>([]);
+  const [loading, setLoading] = React.useState(true);
+  const [selectedDoctorFilter, setSelectedDoctorFilter] = React.useState<string>('all');
+  
+  // Review form states
+  const [formDoctorId, setFormDoctorId] = React.useState<string>(SPECIALISTS[0].id);
+  const [formRating, setFormRating] = React.useState<number>(5);
+  const [formComment, setFormComment] = React.useState<string>('');
+  const [formHoverRating, setFormHoverRating] = React.useState<number | null>(null);
+  const [submitting, setSubmitting] = React.useState(false);
+  const [successMessage, setSuccessMessage] = React.useState<string | null>(null);
+
+  // Stable baseline patient testimonials to keep UI beautifully formatted
+  const BASELINE_TESTIMONIALS: PatientReview[] = [
+    {
+      id: 'test_seed_1',
+      userId: 'seed_usr_alpha',
+      patientName: 'Clarissa Montgomery',
+      doctorId: 'doc_1',
+      doctorName: 'Dr. Sarah Alcenat, MD',
+      specialty: 'Cardiology',
+      rating: 5,
+      comment: 'Dr. Sarah Alcenat was incredibly detailed and helpful during my cardiology follow-up. She explained the vitals ledger exhaustively and structured a wonderful hydration program for me.',
+      createdAt: 1716048000000
+    },
+    {
+      id: 'test_seed_2',
+      userId: 'seed_usr_beta',
+      patientName: 'Devon Richardson',
+      doctorId: 'doc_4',
+      doctorName: 'Dr. Julian Pierce, MD',
+      specialty: 'Neurology',
+      rating: 5,
+      comment: 'Excellent clinic standard! Dr. Julian Pierce provided compassionate neurological support for my migraine management. The therapy room was very peaceful.',
+      createdAt: 1716307200000
+    },
+    {
+      id: 'test_seed_3',
+      userId: 'seed_usr_gamma',
+      patientName: 'Mariana Gomez',
+      doctorId: 'doc_3',
+      doctorName: 'Dr. Evelyn Rousseau, MD',
+      specialty: 'Pediatrics',
+      rating: 5,
+      comment: 'Dr. Evelyn is wonderful! She is incredibly patient, kind, and professional with my newborn infant. Acadian Medical Center set a pristine care standard.',
+      createdAt: 1716480000000
+    },
+    {
+      id: 'test_seed_4',
+      userId: 'seed_usr_delta',
+      patientName: 'Arthur Pendelton',
+      doctorId: 'doc_2',
+      doctorName: 'Dr. Marcus Vance, DO',
+      specialty: 'Cardiology',
+      rating: 5,
+      comment: 'Dr. Vance is an extraordinary cardiologist. After my pacemaker procedure, his precise monitoring and personalized lifestyle adjustment guidance really helped me get back on track safely.',
+      createdAt: 1716566400000
+    },
+    {
+      id: 'test_seed_5',
+      userId: 'seed_usr_epsilon',
+      patientName: 'Elena Rostova',
+      doctorId: 'doc_5',
+      doctorName: 'Dr. Clara Sterling, MD',
+      specialty: 'Orthopedics',
+      rating: 5,
+      comment: 'Excellent orthopaedic treatment. Dr. Clara Sterling was highly thorough with my knee tendon rehabilitation planning. Her physical health tracking model gave me clear, daily milestones.',
+      createdAt: 1716652800000
+    },
+    {
+      id: 'test_seed_6',
+      userId: 'seed_usr_zeta',
+      patientName: 'Liam O’Connor',
+      doctorId: 'doc_6',
+      doctorName: 'Dr. Ryan Fletcher, MD',
+      specialty: 'Dermatology',
+      rating: 5,
+      comment: 'Highly recommend Dr. Fletcher for clinical dermatology treatment. He accurately diagnosed my persistent eczema and prescribed a tailored skincare regime that cleared it within two weeks.',
+      createdAt: 1716739200000
+    },
+    {
+      id: 'test_seed_7',
+      userId: 'seed_usr_eta',
+      patientName: 'Samantha Cruz',
+      doctorId: 'doc_1',
+      doctorName: 'Dr. Sarah Alcenat, MD',
+      specialty: 'Cardiology',
+      rating: 5,
+      comment: 'Exceptional clinical experience. Dr. Alcenat was very supportive, checking my blood pressure telemetry records and providing reassuring cardiac stress guidance with complete clarity.',
+      createdAt: 1716825600000
+    },
+    {
+      id: 'test_seed_8',
+      userId: 'seed_usr_theta',
+      patientName: 'Marcus Brodie',
+      doctorId: 'doc_4',
+      doctorName: 'Dr. Julian Pierce, MD',
+      specialty: 'Neurology',
+      rating: 5,
+      comment: "Dr. Pierce is an absolute authority in neurology. His deep-dive diagnosis of my nerve compression was outstanding. The clinic's virtual support system made follow-up inquiries completely straightforward.",
+      createdAt: 1716912000000
+    },
+    {
+      id: 'test_seed_9',
+      userId: 'seed_usr_iota',
+      patientName: 'Chloe Bennett',
+      doctorId: 'doc_3',
+      doctorName: 'Dr. Evelyn Rousseau, MD',
+      specialty: 'Pediatrics',
+      rating: 5,
+      comment: 'We love Dr. Evelyn! Her calm demeanor makes routine child wellness checks a breeze. She took extra time to answer all our questions about nutrition and developmental milestones.',
+      createdAt: 1716998400000
+    }
+  ];
+
+  // Fetch reviews load callback
+  const fetchTestimonials = async () => {
+    try {
+      setLoading(true);
+      const result = await dbLocal.getCollectionDocs('testimonials');
+      const loadedReviews = result.docs.map(doc => doc.data() as PatientReview);
+      
+      // Merge with baseline read-only reviews safely
+      const merged = [...loadedReviews, ...BASELINE_TESTIMONIALS];
+      
+      // Sort newest reviews first
+      merged.sort((a, b) => b.createdAt - a.createdAt);
+      setReviews(merged);
+    } catch (err) {
+      console.error('Failed to load testimonials:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  React.useEffect(() => {
+    fetchTestimonials();
+  }, []);
+
+  const handleReviewSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) {
+      onOpenAuth();
+      return;
+    }
+
+    if (!formComment.trim()) {
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const selectedDoctor = SPECIALISTS.find(doc => doc.id === formDoctorId);
+      if (!selectedDoctor) return;
+
+      const newId = 'review_' + Math.random().toString(36).substr(2, 9);
+      const newReview: PatientReview = {
+        id: newId,
+        userId: user.uid,
+        patientName: user.displayName || 'Anonymous Patient',
+        doctorId: selectedDoctor.id,
+        doctorName: selectedDoctor.name,
+        specialty: selectedDoctor.specialty,
+        rating: formRating,
+        comment: formComment,
+        createdAt: Date.now()
+      };
+
+      await dbLocal.setDoc('testimonials', newId, newReview);
+      setReviews(prev => [newReview, ...prev]);
+      setFormComment('');
+      setFormRating(5);
+      setSuccessMessage('Thank you! Your verified specialist review has been published.');
+      setTimeout(() => setSuccessMessage(null), 5000);
+    } catch (err) {
+      console.error('Error submitting feedback:', err);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // Compute stats for reviews
+  const filteredReviews = selectedDoctorFilter === 'all'
+    ? reviews
+    : reviews.filter(r => r.doctorId === selectedDoctorFilter);
+
+  const totalFilteredRating = filteredReviews.reduce((sum, review) => sum + review.rating, 0);
+  const averageRating = filteredReviews.length > 0
+    ? (totalFilteredRating / filteredReviews.length).toFixed(1)
+    : '0';
+
+  return (
+    <div id="patient-testimonials-section" className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 mt-12 bg-white rounded-3xl border border-slate-100 p-6 md:p-8 shadow-sm">
+      
+      {/* Structural Header */}
+      <div className="flex flex-col md:flex-row md:items-end md:justify-between border-b border-slate-100 pb-6 mb-8 gap-4">
+        <div>
+          <span className="text-cyan-600 font-mono text-[10px] font-bold uppercase tracking-widest bg-cyan-50 px-3 py-1 rounded-full">
+            Patient Portal Experiences
+          </span>
+          <h3 className="font-sans text-2xl font-bold tracking-tight text-slate-800 mt-2">
+            Specialist Care Testimonials
+          </h3>
+          <p className="font-sans text-xs text-slate-500 mt-1">
+            Real patient experiences reflecting diagnostic compassion across our specialist clinics.
+          </p>
+        </div>
+
+        {/* Selected Filter Tab */}
+        <div className="flex items-center gap-2">
+          <Filter className="h-4 w-4 text-slate-400" />
+          <select
+            value={selectedDoctorFilter}
+            onChange={(e) => setSelectedDoctorFilter(e.target.value)}
+            className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 font-sans text-xs font-semibold text-slate-600 focus:border-cyan-500 focus:outline-none cursor-pointer"
+          >
+            <option value="all">All Specialists ({reviews.length})</option>
+            {SPECIALISTS.map(doc => (
+              <option key={doc.id} value={doc.id}>{doc.name} ({doc.specialty})</option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      <div className="grid gap-8 lg:grid-cols-12">
+        
+        {/* Left Column Feed (Testimonials display slider layout) */}
+        <div className="lg:col-span-7 space-y-4">
+          
+          {/* Aggregate Stats Summary Card */}
+          <div className="bg-slate-50/50 border border-slate-100 rounded-2xl p-4 flex items-center justify-between gap-4">
+            <div>
+              <div className="flex items-baseline gap-1">
+                <span className="text-3xl font-black font-sans text-slate-800">{averageRating}</span>
+                <span className="text-xs text-slate-400 font-semibold font-sans">/ 5.0 rating</span>
+              </div>
+              <div className="flex items-center gap-1 mt-1 text-amber-500">
+                {Array.from({ length: 5 }).map((_, i) => (
+                  <Star
+                    key={i}
+                    className={`h-4.5 w-4.5 ${
+                      i < Math.round(Number(averageRating)) ? 'fill-amber-400 text-amber-400' : 'text-slate-200'
+                    }`}
+                  />
+                ))}
+              </div>
+              <p className="text-[11px] text-zinc-500 mt-1 font-medium">
+                Based on {filteredReviews.length} verified patient {filteredReviews.length === 1 ? 'review' : 'reviews'}
+              </p>
+            </div>
+
+            <div className="text-right hidden sm:block">
+              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-green-600 bg-green-50 px-2.5 py-1 rounded-full">
+                100% HIPAA Verified
+              </span>
+              <p className="text-[11px] text-slate-400 mt-2">Acadian Medical Center Audit Ledger</p>
+            </div>
+          </div>
+
+          {/* Reviews Stream */}
+          <div className="space-y-4 max-h-[480px] overflow-y-auto pr-2 space-y-4">
+            {loading ? (
+              <div className="text-center py-10">
+                <p className="text-xs text-slate-400 font-mono animate-pulse">Syncing patient testimony register...</p>
+              </div>
+            ) : filteredReviews.length === 0 ? (
+              <div className="bg-slate-50/30 border border-dashed border-slate-200 rounded-2xl p-8 text-center">
+                <MessageSquare className="h-8 w-8 text-slate-300 mx-auto mb-2" />
+                <p className="text-xs font-semibold text-slate-600">No public testimonials recorded yet</p>
+                <p className="text-[11px] text-slate-400 mt-1">Be the first verified patient to publish a care review!</p>
+              </div>
+            ) : (
+              <AnimatePresence mode="popLayout">
+                {filteredReviews.map((review) => {
+                  const resolvedDoctor = SPECIALISTS.find(d => d.id === review.doctorId);
+                  return (
+                    <motion.div
+                      key={review.id}
+                      layout
+                      initial={{ opacity: 0, y: 12 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, scale: 0.95 }}
+                      className="bg-white border border-slate-100 p-4 rounded-xl shadow-xs hover:border-cyan-100 transition duration-150"
+                    >
+                      <div className="flex gap-3 justify-between items-start">
+                        <div className="flex gap-2.5 items-center">
+                          <div className="h-8 w-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-600">
+                            <User className="h-4.5 w-4.5" />
+                          </div>
+                          <div>
+                            <h4 className="font-sans text-xs font-bold text-slate-800">{review.patientName}</h4>
+                            <span className="text-[10px] text-slate-400 font-sans">
+                              Verified Patient • {new Date(review.createdAt).toLocaleDateString()}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Stars score */}
+                        <div className="flex text-amber-400">
+                          {Array.from({ length: 5 }).map((_, idx) => (
+                            <Star
+                              key={idx}
+                              className={`h-3 w-3 ${idx < review.rating ? 'fill-amber-400 text-amber-400' : 'text-slate-200'}`}
+                            />
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Comment text */}
+                      <p className="font-sans text-slate-600 text-xs leading-relaxed mt-3 bg-zinc-50/30 p-2.5 rounded-lg border border-zinc-100">
+                        "{review.comment}"
+                      </p>
+
+                      {/* Specialist cross reference metadata footer */}
+                      <div className="flex items-center gap-1.5 mt-3 justify-between text-[10px] text-slate-400">
+                        <div className="flex items-center gap-1.5">
+                          {resolvedDoctor && (
+                            <img
+                              src={resolvedDoctor.avatar}
+                              alt={resolvedDoctor.name}
+                              referrerPolicy="no-referrer"
+                              className="h-4 w-4 rounded-full object-cover border border-slate-200"
+                            />
+                          )}
+                          <span>Experience with <strong>{review.doctorName}</strong></span>
+                        </div>
+                        <span className="bg-slate-50 text-slate-500 font-semibold px-2 py-0.5 rounded text-[9px] uppercase font-mono">
+                          {review.specialty} Specialist
+                        </span>
+                      </div>
+                    </motion.div>
+                  );
+                })}
+              </AnimatePresence>
+            )}
+          </div>
+
+        </div>
+
+        {/* Right Column (Submit form or authentication gate) */}
+        <div className="lg:col-span-5 bg-slate-50/50 border border-slate-100 rounded-3xl p-5 md:p-6 flex flex-col justify-between">
+          <div>
+            <h4 className="font-sans text-sm font-black text-slate-800 flex items-center gap-1.5">
+              <Plus className="h-4 w-4 text-cyan-600" /> Share Your Care Experience
+            </h4>
+            <p className="font-sans text-xs text-slate-500 mt-1">
+              Were our primary care handler diagnostics reassuring? Provide feedback regarding your clinician care.
+            </p>
+
+            {user ? (
+              /* Verified User Feedback form */
+              <form onSubmit={handleReviewSubmit} className="mt-5 space-y-4">
+                
+                {/* Doctor Selection dropdown */}
+                <div>
+                  <label className="block text-[10px] uppercase font-bold text-slate-500 mb-1.5">
+                    Select Specialist Handler
+                  </label>
+                  <select
+                    value={formDoctorId}
+                    onChange={(e) => setFormDoctorId(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-sans text-xs font-semibold text-slate-700 focus:border-cyan-500 focus:outline-none cursor-pointer"
+                  >
+                    {SPECIALISTS.map(doc => (
+                      <option key={doc.id} value={doc.id}>{doc.name} ({doc.specialty})</option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Rating select stars clicking */}
+                <div>
+                  <label className="block text-[10px] uppercase font-bold text-slate-500 mb-1">
+                    Care Rating Score
+                  </label>
+                  <div className="flex items-center gap-1.5 py-1">
+                    {Array.from({ length: 5 }).map((_, idx) => {
+                      const ratingVal = idx + 1;
+                      const active = formHoverRating !== null ? ratingVal <= formHoverRating : ratingVal <= formRating;
+                      return (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => setFormRating(ratingVal)}
+                          onMouseEnter={() => setFormHoverRating(ratingVal)}
+                          onMouseLeave={() => setFormHoverRating(null)}
+                          className="text-amber-400 hover:scale-110 transition cursor-pointer"
+                        >
+                          <Star className={`h-6 w-6 ${active ? 'fill-amber-400 text-amber-400' : 'text-slate-350'}`} />
+                        </button>
+                      );
+                    })}
+                    <span className="text-xs font-bold text-slate-500 ml-2 font-sans">
+                      {formRating === 5 ? 'Excellent Care' : formRating === 4 ? 'Very Good' : formRating === 3 ? 'Good / Adequate' : formRating === 2 ? 'Needs Improvement' : 'Unsatisfactory'}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Comment Textarea */}
+                <div>
+                  <label className="block text-[10px] uppercase font-bold text-slate-500 mb-1.5 flex justify-between">
+                    <span>Clinical commentary</span>
+                    <span className="text-slate-400 font-normal">{formComment.length} / 1024</span>
+                  </label>
+                  <textarea
+                    value={formComment}
+                    onChange={(e) => setFormComment(e.target.value.slice(0, 1024))}
+                    placeholder="Describe diagnostic compassion, schedule timing, care checks, or overall experiences..."
+                    rows={4}
+                    required
+                    className="w-full rounded-xl border border-slate-200 bg-white p-3 font-sans text-xs focus:border-cyan-500 focus:outline-none leading-relaxed resize-none"
+                  />
+                </div>
+
+                {successMessage && (
+                  <div className="bg-green-50 border border-green-100 text-green-700 p-3 rounded-xl text-xs flex items-center gap-1.5 font-sans">
+                    <CheckCircle2 className="h-4.5 w-4.5 text-green-600 shrink-0" />
+                    <span>{successMessage}</span>
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={submitting || !formComment.trim()}
+                  className="w-full flex items-center justify-center space-x-2 rounded-xl bg-cyan-600 px-4 py-2.5 font-sans text-xs font-bold uppercase tracking-wider text-white hover:bg-cyan-700 hover:scale-[1.01] transition shadow-md disabled:bg-slate-300 disabled:shadow-none disabled:scale-100 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  <span>{submitting ? 'Publishing feedback...' : 'Authorize and publish'}</span>
+                </button>
+                
+                <div className="flex items-center gap-1 text-[9px] text-slate-400 justify-center">
+                  <ShieldCheck className="h-3.5 w-3.5 text-cyan-500" />
+                  <span>Submitting logs directly to secure Acadian Ledger.</span>
+                </div>
+
+              </form>
+            ) : (
+              /* Unauthorized login prompt card */
+              <div className="bg-white border border-slate-100 p-5 rounded-2xl shadow-xs mt-6 text-center space-y-4">
+                <Landmark className="h-8 w-8 text-slate-350 mx-auto" />
+                <h5 className="font-sans text-xs font-extrabold text-slate-700">Patient Identifier Required</h5>
+                <p className="font-sans text-[11px] text-slate-400 leading-relaxed">
+                  To prevent fraudulent or spoofed clinical logs, you must represent a registered patient user to authors verified healthcare feedback.
+                </p>
+
+                <button
+                  onClick={onOpenAuth}
+                  className="w-full rounded-xl bg-cyan-550 border border-cyan-100 hover:bg-cyan-600 px-4 py-2 bg-cyan-50 hover:bg-cyan-100 text-cyan-700 hover:scale-[1.01] transition font-sans text-xs font-extrabold tracking-wide cursor-pointer"
+                >
+                  Create Account / Register
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+  );
+}

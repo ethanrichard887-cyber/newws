@@ -1,0 +1,414 @@
+{
+  "entities": {
+    "User": {
+      "title": "Patient User Schema",
+      "description": "Protected client medical profile and metadata description",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "The firebase unique authentication identifier of the patient user"
+        },
+        "email": {
+          "type": "string",
+          "description": "Patient's register email login"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Patient full legal name"
+        },
+        "phone": {
+          "type": "string",
+          "description": "Patient telephone contact number for dynamic text alerts"
+        },
+        "dateOfBirth": {
+          "type": "string",
+          "description": "Patient date of birth for identity tracking"
+        },
+        "gender": {
+          "type": "string",
+          "description": "Patient identity gender identifier"
+        },
+        "insuranceProvider": {
+          "type": "string",
+          "description": "Health insurance carrier if applicable"
+        },
+        "onboardingCompleted": {
+          "type": "boolean",
+          "description": "True if patient successfully completed prompt-onboarding requirements"
+        },
+        "createdAt": {
+          "type": "object",
+          "description": "Account registration date"
+        },
+        "updatedAt": {
+          "type": "object",
+          "description": "Last profile update epoch timestamp"
+        }
+      },
+      "required": ["uid", "email", "displayName"]
+    },
+    "Appointment": {
+      "title": "Hospital Care Session Appointment Schema",
+      "description": "Representation of an appointment booking block with the specialized Acadian physician",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Primary unique session key identifier in UUIDv4 format"
+        },
+        "userId": {
+          "type": "string",
+          "description": "References root user identifier booking the meeting"
+        },
+        "patientName": {
+          "type": "string",
+          "description": "Full legal name of the person seeking consultation"
+        },
+        "patientGender": {
+          "type": "string",
+          "description": "Gender of the patient"
+        },
+        "patientPhone": {
+          "type": "string",
+          "description": "Mobile contact number for real-time reminders"
+        },
+        "patientDob": {
+          "type": "string",
+          "description": "Protected date of birth of patient"
+        },
+        "doctorName": {
+          "type": "string",
+          "description": "Assigned consulting physician string name"
+        },
+        "specialty": {
+          "type": "string",
+          "description": "Clinical department area matching doctor specialization"
+        },
+        "date": {
+          "type": "string",
+          "description": "Calendar day in format YYYY-MM-DD"
+        },
+        "timeSlot": {
+          "type": "string",
+          "description": "Hour selection matching schedule block"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["scheduled", "completed", "cancelled"],
+          "description": "Current appointment status workflow"
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["pending", "paid"],
+          "description": "Stripe transactional verification status"
+        },
+        "paymentAmount": {
+          "type": "number",
+          "description": "Consultation payment fee invoice value"
+        },
+        "paymentIntentId": {
+          "type": "string",
+          "description": "Stripe transaction intent cross reference ID"
+        },
+        "symptoms": {
+          "type": "string",
+          "description": "Secure summary of clinical issues or symptoms described by patient"
+        },
+        "createdAt": {
+          "type": "object",
+          "description": "Creation timestamp"
+        },
+        "updatedAt": {
+          "type": "object",
+          "description": "Modification date"
+        }
+      },
+      "required": ["id", "userId", "patientName", "doctorName", "specialty", "date", "timeSlot", "status", "paymentStatus"]
+    },
+    "Notification": {
+      "title": "Patient Communication Reminder",
+      "description": "System alerts and email notification records representing patient communication",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "ID"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Patient recipient UID reference"
+        },
+        "title": {
+          "type": "string",
+          "description": "Header title of the warning"
+        },
+        "message": {
+          "type": "string",
+          "description": "Specific details or summary guidelines for patient review"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["appointment", "billing", "security", "system"],
+          "description": "Alert category"
+        },
+        "read": {
+          "type": "boolean",
+          "description": "True if patient acknowledge message in notifications portal"
+        },
+        "createdAt": {
+          "type": "object",
+          "description": "Log generation time"
+        }
+      },
+      "required": ["id", "userId", "title", "message", "type", "read"]
+    },
+    "PostedPatient": {
+      "title": "Posted Patient Clinical Lead",
+      "description": "Representation of a case file posted by clinical doctor for matches with signed in patient profiles",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Primary unique key identifier"
+        },
+        "patientName": {
+          "type": "string",
+          "description": "The patient profile name or initials"
+        },
+        "age": {
+          "type": "number",
+          "description": "Calculated patient legal age"
+        },
+        "gender": {
+          "type": "string",
+          "description": "The biological gender designation"
+        },
+        "condition": {
+          "type": "string",
+          "description": "The diagnostic clinical assessment summary"
+        },
+        "description": {
+          "type": "string",
+          "description": "Case contextual details"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "claimed", "completed"],
+          "description": "Claim status"
+        },
+        "claimedByUid": {
+          "type": "string",
+          "description": "Linked matching user uid"
+        },
+        "claimedByEmail": {
+          "type": "string",
+          "description": "Linked matching user credentials mail"
+        },
+        "doctorName": {
+          "type": "string",
+          "description": "Assigned consulting practitioner"
+        },
+        "doctorEmail": {
+          "type": "string",
+          "description": "Practioners secured email address"
+        },
+        "doctorWhatsapp": {
+          "type": "string",
+          "description": "Physicians registered messenger WhatsApp contacts"
+        },
+        "createdAt": {
+          "type": "object",
+          "description": "Epoch timestamp when posted"
+        }
+      },
+      "required": ["id", "patientName", "condition", "status", "doctorName", "doctorEmail"]
+    },
+    "Testimonial": {
+      "title": "Patient Feedback & Specialist Review",
+      "description": "Patient submission regarding their clinical experience with specific Acadian medical specialists",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique feedback ID"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Submitting patient account UID"
+        },
+        "patientName": {
+          "type": "string",
+          "description": "Patient name displayed on the review"
+        },
+        "doctorId": {
+          "type": "string",
+          "description": "Linked doctor reviewed"
+        },
+        "doctorName": {
+          "type": "string",
+          "description": "Doctor full title reviewed"
+        },
+        "specialty": {
+          "type": "string",
+          "description": "Specialty reviewed"
+        },
+        "rating": {
+          "type": "number",
+          "description": "Rating score out of 5"
+        },
+        "comment": {
+          "type": "string",
+          "description": "Full feedback commentary details"
+        },
+        "createdAt": {
+          "type": "number",
+          "description": "Review submission time"
+        }
+      },
+      "required": ["id", "userId", "patientName", "doctorId", "doctorName", "specialty", "rating", "comment", "createdAt"]
+    },
+    "SentEmail": {
+      "title": "Sent Trigger Email Audit Log",
+      "description": "Log representing confirmation emails successfully generated by Firebase Cloud Function trigger",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique email record ID in UUIDv4 format"
+        },
+        "appointmentId": {
+          "type": "string",
+          "description": "Associated appointment identifier"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Recipient user profile reference ID"
+        },
+        "patientName": {
+          "type": "string",
+          "description": "Recipient full legal name"
+        },
+        "patientEmail": {
+          "type": "string",
+          "description": "Destination email destination"
+        },
+        "doctorName": {
+          "type": "string",
+          "description": "Doctor name scheduled"
+        },
+        "date": {
+          "type": "string",
+          "description": "Appointment date"
+        },
+        "timeSlot": {
+          "type": "string",
+          "description": "Appointment selected hour slot"
+        },
+        "subject": {
+          "type": "string",
+          "description": "Confirmation message subject line"
+        },
+        "htmlBody": {
+          "type": "string",
+          "description": "HTML rich text format configuration email body"
+        },
+        "sentAt": {
+          "type": "number",
+          "description": "Epoch timestamp of dispatch"
+        },
+        "status": {
+          "type": "string",
+          "description": "Email delivery response status"
+        }
+      },
+      "required": ["id", "appointmentId", "patientEmail", "subject", "sentAt", "status"]
+    },
+    "Medication": {
+      "title": "Medication Records Schema",
+      "description": "User prescription records and tracking logs",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique medication record ID"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Owner passenger patient UID"
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the medication"
+        },
+        "dosage": {
+          "type": "string",
+          "description": "Dosage level e.g., 500 mg"
+        },
+        "frequency": {
+          "type": "string",
+          "description": "Frequency e.g., Once daily"
+        },
+        "timeOfDay": {
+          "type": "string",
+          "description": "Timing key morning, afternoon, etc"
+        },
+        "instructions": {
+          "type": "string",
+          "description": "Instructions like with food"
+        },
+        "reminderEnabled": {
+          "type": "boolean",
+          "description": "Reminder active state"
+        },
+        "reminderTime": {
+          "type": "string",
+          "description": "Exact reminder time string eg 08:00 AM"
+        },
+        "startDate": {
+          "type": "string",
+          "description": "Usage starting date YYYY-MM-DD"
+        },
+        "history": {
+          "type": "array",
+          "description": "Logs tracking date-wise physical intake status"
+        },
+        "createdAt": {
+          "type": "number",
+          "description": "Record epoch timestamp creation date"
+        }
+      },
+      "required": ["id", "userId", "name", "dosage", "frequency", "timeOfDay", "reminderEnabled"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "Secure single profile patient entry point"
+    },
+    "/appointments/{appointmentId}": {
+      "schema": "Appointment",
+      "description": "Database containing scheduled user medical consultation sheets"
+    },
+    "/notifications/{notificationId}": {
+      "schema": "Notification",
+      "description": "Alert history log file accessible securely to the specific user"
+    },
+    "/posted_patients/{patientId}": {
+      "schema": "PostedPatient",
+      "description": "The clinical matching posted patients directory"
+    },
+    "/testimonials/{testimonialId}": {
+      "schema": "Testimonial",
+      "description": "Public patient specialist reviews list"
+    },
+    "/sent_emails/{emailId}": {
+      "schema": "SentEmail",
+      "description": "Outbound confirmation emails directory"
+    },
+    "/medications/{medicationId}": {
+      "schema": "Medication",
+      "description": "Secure medication tracking directory"
+    }
+  }
+}
